@@ -1,0 +1,77 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.27.1"
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform files
+        run: |
+          flutter create --platforms=android --org com.ecommerce.productstudio --project-name product_studio .
+          rm -rf test
+
+      - name: Configure Android manifest and Gradle repositories
+        run: |
+          python3 -c '
+          p = "android/app/src/main/AndroidManifest.xml"
+          with open(p, "r", encoding="utf-8") as f:
+              content = f.read()
+          perms = [
+              "<uses-permission android:name=\"android.permission.INTERNET\" />",
+              "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\" />",
+              "<uses-permission android:name=\"android.permission.READ_MEDIA_IMAGES\" />",
+              "<uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\" android:maxSdkVersion=\"32\" />"
+          ]
+          for perm in perms:
+              if perm not in content:
+                  content = content.replace("<application", perm + "\n    <application", 1)
+          content = content.replace("android:label=\"product_studio\"", "android:label=\"استوديو المنتجات\"")
+          with open(p, "w", encoding="utf-8") as f:
+              f.write(content)
+
+          for gp in ["android/settings.gradle", "android/build.gradle"]:
+              try:
+                  with open(gp, "r", encoding="utf-8") as f:
+                      g = f.read()
+                  g = g.replace(
+                      "mavenCentral()",
+                      "mavenCentral()\n        maven { url \"https://maven.aliyun.com/repository/public\" }\n        maven { url \"https://maven.aliyun.com/repository/google\" }"
+                  )
+                  with open(gp, "w", encoding="utf-8") as f:
+                      f.write(g)
+              except FileNotFoundError:
+                  pass
+          '
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: product-studio-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error

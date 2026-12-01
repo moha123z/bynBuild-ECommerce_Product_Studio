@@ -1,0 +1,19 @@
+name: product_studio
+description: E-Commerce Product Studio for background removal, studio framing, and credits.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  image_picker: ^1.1.2
+  http: ^1.2.2
+  shared_preferences: ^2.3.3
+  path_provider: ^2.1.5
+  image: ^4.3.0
+
+flutter:
+  uses-material-design: true
